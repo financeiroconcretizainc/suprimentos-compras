@@ -119,7 +119,7 @@ create table plano_contratacao (
   foreign key (etapa_id, obra_id) references etapas(id, obra_id)
 );
 create unique index plano_contratacao_servico on plano_contratacao (obra_id, lower(servico));
-create or replace function trg_toca_atualizado() returns trigger language plpgsql as $$
+create or replace function trg_toca_atualizado() returns trigger language plpgsql set search_path = suprimentos, public as $$
 begin new.atualizado_em := now(); return new; end $$;
 create trigger toca before update on plano_contratacao for each row execute function trg_toca_atualizado();
 
@@ -428,7 +428,7 @@ revoke all on function fn_copiar_estrutura(uuid, uuid, boolean) from public, ano
 grant execute on function fn_importar_estrutura(uuid, jsonb) to authenticated;
 grant execute on function fn_copiar_estrutura(uuid, uuid, boolean) to authenticated;
 revoke all on function trg_etapa_hierarquia(), trg_etapa_encerra_subitens(), trg_desembolso_base(),
-                      trg_contrato_rateio(), trg_medicao_etapa() from public, anon, authenticated;
+                      trg_contrato_rateio(), trg_medicao_etapa(), trg_toca_atualizado() from public, anon, authenticated;
 
 -- Trilha de auditoria nas novas tabelas
 create trigger auditoria after insert or update or delete on desembolso_previsto for each row execute function trg_auditoria();

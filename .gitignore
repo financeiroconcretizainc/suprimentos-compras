@@ -2,3 +2,4 @@ node_modules/
 *.xlsx
 importacao*.sql
 .DS_Store
+!app/modelos/*.xlsx
