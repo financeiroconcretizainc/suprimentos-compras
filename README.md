@@ -17,6 +17,7 @@ Do pedido da obra ao recebimento e à nota, com a base da taxa de administraçã
 | `supabase/migrations/0006_taxa_visibilidade_perfis.sql` | Relatório de taxa de administração visível só para Diretoria, Administrativo/Financeiro, Engenharia e Suprimentos (Campo não vê) |
 | `supabase/migrations/0007_storage_anexos.sql` | Pasta privada de anexos no Storage, separada por obra; só membros da obra leem e enviam; ninguém apaga |
 | `supabase/migrations/0008_admin_usuarios.sql` | Administrador inclui pela tela, em uma obra, quem já tem login no Supabase |
+| `supabase/migrations/0009_compradores_lancam_notas.sql` | Compradores (Suprimentos) também lançam notas e recibos; liberação de divergência continua só com a Diretoria |
 | `scripts/supabase_stub.sql` | Simula o login do Supabase para testes locais (não aplicar no Supabase) |
 | `scripts/teste_fluxo.sql` | Teste ponta a ponta com o caso real da Ferbom (orçamento 440409) |
 
@@ -41,7 +42,7 @@ As migrations usam `auth.uid()` e a tabela `auth.users` do Supabase para identif
 | Requisições | Campo e Engenharia abrem; Engenharia/Diretoria aprovam; Suprimentos compra | pedido com itens e etapa; aprovar, devolver ou reprovar; corrigir etapa |
 | Compras | Suprimentos emite e envia; Diretoria aprova acima da alçada | OC a partir da requisição ou avulsa; aviso de alçada; impressão/PDF com "faturar em nome de" |
 | Receber | Campo e Engenharia (quem comprou não recebe) | quantidades recebidas e recusadas, foto do material e do canhoto |
-| Notas | Financeiro lança; Diretoria libera divergência | importa XML da NF-e, sugere só o que foi recebido, concilia em 3 vias |
+| Notas | Compradores (Suprimentos) e Financeiro lançam; Diretoria libera divergência | importa XML da NF-e, sugere só o que foi recebido, concilia em 3 vias |
 | Relatórios | Engenharia, Suprimentos, Financeiro, Diretoria | taxa por competência, orçado × realizado, custo por tipo, pendências, fracionamento; exporta CSV |
 | Etapas / Fornecedores / Usuários | Engenharia / Suprimentos / administrador | cadastros |
 

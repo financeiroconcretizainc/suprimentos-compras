@@ -11,7 +11,7 @@ export async function lista(el, _, params) {
   const docs = await q(cons);
   el.innerHTML = `
     <div class="cab"><div><h1>Notas e recibos</h1><p class="sub">Cada nota é conferida contra a OC e o recebimento (conciliação de 3 vias). A taxa de administração entra pela data da nota.</p></div>
-      <div class="acoes">${pode('ADMINISTRATIVO') ? '<a class="botao prim" href="#/notas/nova">+ Lançar nota</a>' : ''}</div></div>
+      <div class="acoes">${pode('SUPRIMENTOS', 'ADMINISTRATIVO') ? '<a class="botao prim" href="#/notas/nova">+ Lançar nota</a>' : ''}</div></div>
     <div class="filtros">${FILTROS.map(([k, t]) => `<button class="${k === f ? 'ativo' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
     ${tabela([
       { t: 'Documento', v: (d) => `<b>${esc(d.tipo)}</b> ${esc(d.numero || '')}` }, { t: 'Fornecedor', v: (d) => esc(nomeForn(ap.F[d.fornecedor_id])) },
@@ -39,7 +39,7 @@ function lerXML(txt) {
 }
 
 export async function form(el) {
-  if (!pode('ADMINISTRATIVO')) { el.innerHTML = '<div class="aviso erro">Somente o Financeiro lança notas.</div>'; return; }
+  if (!pode('SUPRIMENTOS', 'ADMINISTRATIVO')) { el.innerHTML = '<div class="aviso erro">Somente Suprimentos ou o Financeiro lançam notas.</div>'; return; }
   const ap = await apoio();
   const o = obraAtual();
   let xml = null, arquivoXML = null;
@@ -167,7 +167,7 @@ export async function detalhe(el, id) {
       <dt>Série / chave</dt><dd>${esc(d.serie || '—')} · ${esc(d.chave_acesso || '—')}</dd>
       <dt>Destinatário</dt><dd>${esc(d.destinatario_doc || '—')}</dd>
       <dt>Origem</dt><dd>${esc(d.origem || '—')} · lançada por ${esc(ap.U[d.lancado_por]?.nome || '—')} em ${dataHora(d.criado_em)}</dd>
-      <dt>Arquivos</dt><dd>${htmlAnexos(anexos)} ${pode('ADMINISTRATIVO') ? '<label class="ligacao" style="display:inline;cursor:pointer;margin-left:.5rem">+ anexar arquivo<input type="file" id="anexo" accept="application/pdf,image/*,.xml" hidden></label>' : ''}</dd>
+      <dt>Arquivos</dt><dd>${htmlAnexos(anexos)} ${pode('SUPRIMENTOS', 'ADMINISTRATIVO') ? '<label class="ligacao" style="display:inline;cursor:pointer;margin-left:.5rem">+ anexar arquivo<input type="file" id="anexo" accept="application/pdf,image/*,.xml" hidden></label>' : ''}</dd>
     </dl></div>
     <h2>Itens cobrados</h2>
     ${tabela([
@@ -179,7 +179,7 @@ export async function detalhe(el, id) {
   const A = $('#acoes', el);
   const botao = (txt, cls, fn) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; A.append(b); acao(b, fn); };
   const rec = () => detalhe(el, id);
-  if (pode('ADMINISTRATIVO') && ['PENDENTE', 'DIVERGENTE'].includes(d.status_conciliacao)) {
+  if (pode('SUPRIMENTOS', 'ADMINISTRATIVO') && ['PENDENTE', 'DIVERGENTE'].includes(d.status_conciliacao)) {
     botao('Conciliar de novo', '', async () => { const st = await rpc('fn_conciliar_documento', { p_doc: id }); toast(st === 'CONCILIADO' ? 'Conciliada.' : 'Continua divergente.', st !== 'CONCILIADO'); rec(); });
     botao('Excluir lançamento', 'perigo', async () => {
       if (!confirm('Excluir este lançamento de nota? Os itens voltam a ficar em aberto para outra nota.')) return;

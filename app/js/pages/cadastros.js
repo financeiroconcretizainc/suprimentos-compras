@@ -103,8 +103,8 @@ export async function usuarios(el) {
     <details class="cartao"><summary>O que cada perfil faz</summary><ul>
       <li><b>Campo:</b> abre requisições e recebe material. Não vê preços.</li>
       <li><b>Engenharia:</b> cadastra etapas, abre e aprova requisições, recebe material, vê custos e relatórios.</li>
-      <li><b>Suprimentos:</b> cadastra fornecedores, emite e envia OCs (até a alçada sem aprovação), vê relatórios. Não recebe o que comprou.</li>
-      <li><b>Financeiro:</b> lança notas e recibos, concilia, vê relatórios.</li>
+      <li><b>Suprimentos:</b> cadastra fornecedores, emite e envia OCs (até a alçada sem aprovação), lança as notas e recibos, vê relatórios. Não recebe o que comprou.</li>
+      <li><b>Financeiro:</b> também lança notas e recibos, acompanha a conciliação e os relatórios.</li>
       <li><b>Diretoria:</b> aprova OCs acima da alçada e libera notas divergentes.</li></ul></details>`;
   $$('[data-rm]', el).forEach((b) => acao(b, async () => {
     const [uid, perfil] = b.dataset.rm.split('|');

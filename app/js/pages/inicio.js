@@ -19,7 +19,7 @@ export async function inicio(el) {
   }
   if (pode('DIRETORIA')) tarefas.push(conta(c('ordens_compra').eq('status', 'AGUARDANDO_APROVACAO')).then((n) => cards.push([4, 'OCs acima da alçada para aprovar', n, '#/compras?f=AGUARDANDO_APROVACAO', true])));
   if (pode('CAMPO', 'ENGENHARIA')) tarefas.push(rpc('fn_ocs_a_receber', { p_obra: obra }).then((l) => cards.push([7, 'Entregas a receber', l.length, '#/receber', true])));
-  if (valor) tarefas.push(conta(c('documentos_fiscais').eq('status_conciliacao', 'DIVERGENTE')).then((n) => cards.push([8, 'Notas divergentes', n, '#/notas?f=DIVERGENTE', pode('DIRETORIA', 'ADMINISTRATIVO')])));
+  if (valor) tarefas.push(conta(c('documentos_fiscais').eq('status_conciliacao', 'DIVERGENTE')).then((n) => cards.push([8, 'Notas divergentes', n, '#/notas?f=DIVERGENTE', pode('DIRETORIA', 'ADMINISTRATIVO', 'SUPRIMENTOS')])));
 
   let taxa = [], pend = [];
   if (valor) tarefas.push(q(sb.from('vw_taxa_administracao').select('*').eq('obra_id', obra).order('competencia', { ascending: false }).limit(3)).then((r) => { taxa = r; }));
@@ -33,7 +33,7 @@ export async function inicio(el) {
       <div class="acoes">
         ${pode('CAMPO', 'ENGENHARIA') ? '<a class="botao prim" href="#/requisicoes/nova">+ Nova requisição</a>' : ''}
         ${pode('SUPRIMENTOS') ? '<a class="botao" href="#/compras/nova">+ Nova OC</a>' : ''}
-        ${pode('ADMINISTRATIVO') ? '<a class="botao" href="#/notas/nova">+ Lançar nota</a>' : ''}
+        ${pode('SUPRIMENTOS', 'ADMINISTRATIVO') ? '<a class="botao" href="#/notas/nova">+ Lançar nota</a>' : ''}
       </div></div>
     <h2>O que precisa de você</h2>
     <div class="grade">${cards.map(([, t, n, h, acao]) => `<a class="indicador ${acao && n ? 'acao' : ''} ${n ? '' : 'zero'}" href="${h}"><div class="rot">${esc(t)}</div><div class="val">${n}</div></a>`).join('') || '<div class="sub">Nenhuma tarefa para o seu perfil.</div>'}</div>

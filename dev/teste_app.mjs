@@ -150,8 +150,8 @@ try {
   ok('OC fica "Recebida parcial" e a foto abre por link temporário');
   await ctx.close();
 
-  // 7. Financeiro lança a nota da areia recebida + cimento, com PDF
-  ({ p, ctx } = await sessao('adm@teste.local'));
+  // 7. Comprador lança a nota da areia recebida + cimento, com PDF
+  ({ p, ctx } = await sessao('sup@teste.local'));
   await p.goto(BASE + '/#/notas/nova'); await p.waitForSelector('#fornecedor');
   await p.selectOption('#fornecedor', { label: fornNome });
   await p.waitForSelector('#itens tbody tr');
@@ -163,7 +163,7 @@ try {
   await p.screenshot({ path: `${SHOTS}/06-lancar-nota.png`, fullPage: true });
   await p.click('#salvar');
   await esperarToast(p, /lançada e conciliada/);
-  ok('Financeiro lança a nota: sistema sugere só o que foi recebido (R$ 4.234,00) e concilia');
+  ok('Comprador (Suprimentos) lança a nota: sistema sugere só o que foi recebido (R$ 4.234,00) e concilia');
   // nota que cobra mais do que recebido => divergente
   await p.goto(BASE + '/#/notas/nova'); await p.waitForSelector('#fornecedor');
   await p.selectOption('#fornecedor', { label: fornNome }); await p.waitForSelector('#itens tbody tr');
