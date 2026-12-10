@@ -202,6 +202,60 @@ try {
   await p.goto(BASE + '/#/'); await p.waitForSelector('.grade');
   await p.screenshot({ path: `${SHOTS}/08-inicio-admin.png`, fullPage: true });
   await ctx.close();
+
+  // 10. Planejamento: Engenharia importa o modelo padrão (etapas + subitens + desembolso + contratações)
+  ({ p, ctx } = await sessao('eng@teste.local'));
+  await p.goto(BASE + '/#/etapas'); await p.click('#b-importar');
+  await p.setInputFiles('#arq', new URL('../app/modelos/modelo-estrutura-obra.xlsx', import.meta.url).pathname);
+  await p.waitForSelector('#confirmar');
+  const previa = await p.textContent('#previa');
+  if (!/3 etapa\(s\) e 4 subitem/.test(previa) || !/82\.000,00/.test(previa)) falha('Prévia da importação não bate: ' + previa.slice(0, 200));
+  await p.screenshot({ path: `${SHOTS}/09-previa-importacao.png`, fullPage: true });
+  await p.click('#confirmar');
+  await esperarToast(p, /Importado/);
+  await p.waitForSelector('tr.subitem');
+  const tab = await p.textContent('main table');
+  if (!/2\.1/.test(tab) || !/Estacas/.test(tab)) falha('Subitens não aparecem na tela de etapas');
+  // "FUNDAÇÃO" cadastrada à mão (sem código) recebe o código 2 em vez de duplicar
+  if ((tab.match(/Fundação|FUNDAÇÃO/gi) || []).length !== 1) falha('Etapa Fundação duplicada na importação');
+  await p.screenshot({ path: `${SHOTS}/10-etapas-arvore.png`, fullPage: true });
+  ok('Engenharia importa o modelo: prévia com totais, etapas com subitens e etapa existente reaproveitada pelo nome');
+  // Orçado em dois níveis é bloqueado na edição
+  await p.click('tr.etapa-raiz:has-text("Serviços preliminares") [data-sub]');
+  await p.fill('#e-nome', 'Subitem com valor'); await p.fill('#e-valor', '100'); await p.click('#e-salvar');
+  await esperarToast(p, /dois níveis/);
+  ok('Valor no subitem de etapa já orçada é bloqueado com explicação');
+  await p.goto(BASE + '/#/requisicoes/nova'); await p.waitForSelector('#etapa_padrao');
+  const opc = await p.$$eval('#etapa_padrao option', (os) => os.map((o) => o.textContent));
+  if (!opc.some((t) => /└ 2\.1 · Estacas/.test(t))) falha('Subitem não aparece na escolha de etapa da requisição: ' + opc.join(' | '));
+  ok('Requisição permite escolher etapa ou subitem (árvore recuada)');
+  await p.goto(BASE + '/#/relatorios'); await p.waitForSelector('h2');
+  const rel = await p.textContent('main');
+  if (!/Desembolso: previsto × realizado/.test(rel) || !/82\.000,00/.test(rel) || !/2 · Fundação/.test(rel)) falha('Relatório sem desembolso ou sem árvore de etapas');
+  await p.screenshot({ path: `${SHOTS}/11-relatorios-planejamento.png`, fullPage: true });
+  ok('Relatórios mostram orçado × realizado em árvore e desembolso previsto × realizado');
+  await ctx.close();
+
+  // 11. Suprimentos atualiza o plano de contratação
+  ({ p, ctx } = await sessao('sup@teste.local'));
+  await p.goto(BASE + '/#/contratacoes?f=todas'); await p.waitForSelector('[data-ed]');
+  if ((await p.$$('[data-ed]')).length !== 3) falha('Plano de contratação deveria ter 3 serviços');
+  await p.click('tr:has-text("Caçambas") [data-ed]');
+  await p.selectOption('#p-status', 'EM_COTACAO'); await p.fill('#p-cotacoes_recebidas', '2'); await p.click('#p-salvar');
+  await esperarToast(p, /Salvo/);
+  await p.waitForSelector('tr:has-text("Caçambas") >> text=2 cotação(ões)');
+  await p.click('tr:has-text("Concreto usinado") [data-ed]');
+  await p.selectOption('#p-status', 'CONTRATADO'); await p.click('#p-salvar');
+  await esperarToast(p, /fornecedor contratado/);
+  await p.screenshot({ path: `${SHOTS}/12-contratacoes.png`, fullPage: true });
+  ok('Suprimentos atualiza o plano (em cotação com 2 cotações); contratado exige fornecedor');
+  await ctx.close();
+  ({ p, ctx } = await sessao('campo@teste.local', { mobile: true }));
+  if (await p.$('a[href="#/contratacoes"]')) falha('Campo vê o menu Contratações');
+  await p.goto(BASE + '/#/etapas'); await p.waitForSelector('main table');
+  if (await p.$('#b-importar')) falha('Campo pode importar etapas');
+  ok('Campo vê as etapas, mas não importa nem vê contratações');
+  await ctx.close();
 } catch (e) {
   if (!process.exitCode) { console.error('ERRO:', e.message); process.exitCode = 1; }
 } finally {

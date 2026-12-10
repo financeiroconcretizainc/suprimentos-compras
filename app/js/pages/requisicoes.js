@@ -1,4 +1,4 @@
-import { sb, S, q, rpc, pode, esc, num, data, dataHora, selo, tabela, apoio, opcoes, acao, toast, ir, $, $$, uuid, hoje, lerNumero, brl, nomeForn } from '../lib.js';
+import { sb, S, q, rpc, pode, esc, num, data, dataHora, selo, tabela, apoio, opcoes, acao, toast, ir, $, $$, uuid, hoje, lerNumero, brl, nomeForn, opcoesEtapa } from '../lib.js';
 
 const FILTROS = [['', 'Todas'], ['minhas', 'Minhas'], ['ENVIADA', 'Aguardando aprovação'], ['APROVADA', 'Aprovadas'], ['DEVOLVIDA', 'Devolvidas'], ['ATENDIDA', 'Atendidas']];
 
@@ -25,9 +25,6 @@ export async function lista(el, _, params) {
   $$('[data-f]', el).forEach((b) => b.addEventListener('click', () => ir('#/requisicoes' + (b.dataset.f ? '?f=' + b.dataset.f : ''))));
 }
 
-function opcoesEtapa(etapas, valor) {
-  return opcoes(etapas.filter((e) => !e.encerrada || e.id === valor), valor, (e) => e.nome + (e.encerrada ? ' (encerrada)' : ''), 'Etapa…');
-}
 
 export async function form(el, id) {
   const ap = await apoio();
@@ -140,7 +137,7 @@ export async function detalhe(el, id) {
     ${r.motivo_devolucao ? `<div class="aviso ${r.status === 'REPROVADA' ? 'erro' : 'alerta'}"><b>${r.status === 'REPROVADA' ? 'Reprovada' : 'Devolvida'}:</b> ${esc(r.motivo_devolucao)}</div>` : ''}
     <div class="cartao"><dl class="dl">
       <dt>Precisa em</dt><dd>${data(r.data_necessidade)} ${r.urgente ? `<span class="selo erro">urgente</span> ${esc(r.motivo_urgencia || '')}` : ''}</dd>
-      <dt>Etapa padrão</dt><dd>${esc(ap.E[r.etapa_padrao_id]?.nome || '—')}</dd>
+      <dt>Etapa padrão</dt><dd>${esc(ap.E[r.etapa_padrao_id]?.rotulo || '—')}</dd>
       <dt>Observação</dt><dd>${esc(r.observacao || '—')}</dd>
       ${r.aprovador_id ? `<dt>Decisão</dt><dd>${esc(ap.U[r.aprovador_id]?.nome || '')} em ${dataHora(r.aprovado_em)}</dd>` : ''}
     </dl></div>
@@ -149,7 +146,7 @@ export async function detalhe(el, id) {
       { t: 'Descrição', v: (i) => esc(i.descricao) }, { t: 'Unid.', v: (i) => esc(i.unidade) }, { t: 'Qtd.', num: 1, v: (i) => num(i.quantidade) },
       { t: 'Etapa', v: (i) => podeCorrigirEtapa
         ? `<select data-item="${i.id}">${opcoesEtapa(ap.etapas, i.etapa_id)}</select>`
-        : esc(ap.E[i.etapa_id]?.nome || '—') + (i.etapa_informada_id ? ` <small class="sub">(corrigida; informada: ${esc(ap.E[i.etapa_informada_id]?.nome || '')})</small>` : '') + (i.justificativa_etapa ? `<br><small class="sub">${esc(i.justificativa_etapa)}</small>` : '') },
+        : esc(ap.E[i.etapa_id]?.rotulo || '—') + (i.etapa_informada_id ? ` <small class="sub">(corrigida; informada: ${esc(ap.E[i.etapa_informada_id]?.rotulo || '')})</small>` : '') + (i.justificativa_etapa ? `<br><small class="sub">${esc(i.justificativa_etapa)}</small>` : '') },
     ], itens)}
     ${podeCorrigirEtapa ? '<button id="salvar-etapas" class="peq" style="margin-top:.5rem">Salvar correção de etapas</button>' : ''}
     ${ocs.length ? `<h2>Ordens de compra geradas</h2>${tabela([{ t: 'OC', v: (o) => `<b>${o.numero}</b>` }, { t: 'Fornecedor', v: (o) => esc(nomeForn(ap.F[o.fornecedor_id])) }, { t: 'Valor', num: 1, v: (o) => brl(o.valor_total) }, { t: 'Status', v: (o) => selo(o.status, 'oc') }], ocs, { clicavel: (o) => '#/compras/' + o.id })}` : ''}

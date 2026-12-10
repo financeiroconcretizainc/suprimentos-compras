@@ -20,7 +20,10 @@ export const NOME_PERFIL = { CAMPO: 'Campo', ENGENHARIA: 'Engenharia', SUPRIMENT
 const AMIGAVEL = [
   [/row-level security|42501|permission denied/i, 'Seu perfil não tem permissão para esta ação nesta obra.'],
   [/Invalid login credentials/i, 'E-mail ou senha incorretos.'],
+  [/etapas_codigo_por_obra/i, 'Já existe etapa com este código nesta obra.'],
+  [/etapas_nome_por_pai/i, 'Já existe etapa com este nome no mesmo nível.'],
   [/duplicate key/i, 'Já existe um registro com esses dados.'],
+  [/violates foreign key constraint .*(etapa|on table "etapas")/i, 'Esta etapa já é usada em lançamentos e não pode ser excluída. Marque como encerrada.'],
   [/Failed to fetch|NetworkError/i, 'Sem conexão com o servidor. Verifique a internet e tente de novo.'],
   [/violates check constraint "anexos_caminho_da_obra"/i, 'O arquivo não pertence a esta obra.'],
   [/mime type .* is not supported|invalid_mime_type/i, 'Tipo de arquivo não aceito. Envie PDF, foto (JPG, PNG, HEIC) ou XML.'],
@@ -51,9 +54,28 @@ export async function apoio(forcar = false) {
     q(sb.from('usuarios').select('id,nome,email,ativo,is_admin')),
   ]);
   const mapa = (l) => Object.fromEntries(l.map((x) => [x.id, x]));
-  S.cache[k] = { fornecedores, etapas, tipos, usuarios, F: mapa(fornecedores), E: mapa(etapas), T: mapa(tipos), U: mapa(usuarios) };
+  S.cache[k] = { fornecedores, etapas: arvoreEtapas(etapas), tipos, usuarios, F: mapa(fornecedores), E: mapa(etapas), T: mapa(tipos), U: mapa(usuarios) };
   return S.cache[k];
 }
+// Ordena etapas em árvore (etapa principal seguida dos seus subitens) e prepara o rótulo "1.1 · Nome"
+export function arvoreEtapas(lista) {
+  const ord = (a, b) => (a.ordem ?? 1e9) - (b.ordem ?? 1e9) || String(a.codigo || '').localeCompare(String(b.codigo || ''), 'pt-BR', { numeric: true }) || a.nome.localeCompare(b.nome, 'pt-BR');
+  const filhos = {};
+  lista.forEach((e) => { if (e.etapa_pai_id) (filhos[e.etapa_pai_id] = filhos[e.etapa_pai_id] || []).push(e); });
+  const ids = new Set(lista.map((e) => e.id));
+  const saida = [];
+  lista.filter((e) => !e.etapa_pai_id || !ids.has(e.etapa_pai_id)).sort(ord).forEach((r) => {
+    saida.push(Object.assign(r, { nivel: 1, rotulo: r.codigo ? `${r.codigo} · ${r.nome}` : r.nome, temFilhos: !!filhos[r.id] }));
+    (filhos[r.id] || []).sort(ord).forEach((f) => saida.push(Object.assign(f, { nivel: 2, rotulo: f.codigo ? `${f.codigo} · ${f.nome}` : f.nome, temFilhos: false })));
+  });
+  return saida;
+}
+// <option>s de etapa em árvore; subitens recuados. Encerradas só aparecem se já estiverem escolhidas.
+export function opcoesEtapa(etapas, valor, vazio = 'Etapa…') {
+  return `<option value="">${esc(vazio)}</option>` + etapas.filter((e) => !e.encerrada || e.id === valor)
+    .map((e) => `<option value="${esc(e.id)}" ${e.id === valor ? 'selected' : ''}>${e.nivel === 2 ? '\u00a0\u00a0\u00a0└ ' : ''}${esc(e.rotulo)}${e.encerrada ? ' (encerrada)' : ''}</option>`).join('');
+}
+export const nomeEtapa = (e) => (e ? e.rotulo || e.nome : '—');
 export const limparApoio = () => { S.cache = {}; };
 export const nomeForn = (f) => (f ? f.nome_fantasia || f.razao_social : '—');
 

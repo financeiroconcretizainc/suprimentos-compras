@@ -18,6 +18,9 @@ Do pedido da obra ao recebimento e à nota, com a base da taxa de administraçã
 | `supabase/migrations/0007_storage_anexos.sql` | Pasta privada de anexos no Storage, separada por obra; só membros da obra leem e enviam; ninguém apaga |
 | `supabase/migrations/0008_admin_usuarios.sql` | Administrador inclui pela tela, em uma obra, quem já tem login no Supabase |
 | `supabase/migrations/0009_compradores_lancam_notas.sql` | Compradores (Suprimentos) também lançam notas e recibos; liberação de divergência continua só com a Diretoria |
+| `supabase/migrations/0010_planejamento.sql` | Planejamento por obra: etapas com subitens, cronograma com linha de base, desembolso previsto × realizado, plano de contratação, rateio de contrato por etapa, importação de planilha e cópia de estrutura entre obras |
+| `scripts/teste_planejamento.sql` | Teste das regras do planejamento (rodar depois do `teste_fluxo.sql`) |
+| `app/modelos/modelo-estrutura-obra.xlsx` | Modelo padrão para importar a estrutura de uma obra nova |
 | `scripts/supabase_stub.sql` | Simula o login do Supabase para testes locais (não aplicar no Supabase) |
 | `scripts/teste_fluxo.sql` | Teste ponta a ponta com o caso real da Ferbom (orçamento 440409) |
 
@@ -28,6 +31,7 @@ createdb teste
 psql -d teste -f scripts/supabase_stub.sql
 for f in supabase/migrations/000*.sql; do psql -d teste -v ON_ERROR_STOP=1 -f "$f"; done
 psql -d teste -f scripts/teste_fluxo.sql
+psql -d teste -f scripts/teste_planejamento.sql
 ```
 
 ## Fora do Supabase
@@ -62,3 +66,15 @@ node dev/teste_app.mjs                             # fluxo completo no navegador
 ```
 
 Usuários do ambiente local (senha `teste123`): `admin@teste.local`, `eng@teste.local`, `sup@teste.local`, `campo@teste.local`, `adm@teste.local`, `dir@teste.local`.
+
+## Planejamento da obra (estrutura flexível)
+
+Cada obra tem a sua estrutura; nada fica fixo no código.
+
+- **Etapas e subitens** (2 níveis, código livre: 1, 1.1…). Requisições e OCs podem ser lançadas na etapa ou no subitem.
+- **Orçamento em um nível**: na etapa principal *ou* nos subitens (a soma sobe). O banco bloqueia os dois ao mesmo tempo.
+- **Cronograma**: datas opcionais; a primeira gravação vira a linha de base, as seguintes são replanejamento (base só o administrador altera).
+- **Desembolso previsto** mensal (original e revisado) × realizado na mesma base da taxa de administração.
+- **Plano de contratação** com prazos de cotar/contratar e alerta de atraso no início.
+- **Empreitada global**: o contrato pode ter rateio por etapa e cada medição informa a etapa.
+- **Entrada dos dados**: importação de planilha (modelo padrão ou planilha da engenharia, reconhecida pelos cabeçalhos), cadastro na tela ou cópia de outra obra.

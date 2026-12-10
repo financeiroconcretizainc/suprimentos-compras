@@ -19,6 +19,7 @@ export async function inicio(el) {
   }
   if (pode('DIRETORIA')) tarefas.push(conta(c('ordens_compra').eq('status', 'AGUARDANDO_APROVACAO')).then((n) => cards.push([4, 'OCs acima da alçada para aprovar', n, '#/compras?f=AGUARDANDO_APROVACAO', true])));
   if (pode('CAMPO', 'ENGENHARIA')) tarefas.push(rpc('fn_ocs_a_receber', { p_obra: obra }).then((l) => cards.push([7, 'Entregas a receber', l.length, '#/receber', true])));
+  if (pode('ENGENHARIA', 'SUPRIMENTOS')) tarefas.push(conta(sb.from('vw_plano_contratacao').select('id', { count: 'exact', head: true }).eq('obra_id', obra).in('situacao', ['CONTRATACAO_ATRASADA', 'COTACAO_ATRASADA'])).then((n) => cards.push([9, 'Contratações atrasadas', n, '#/contratacoes?f=atrasadas', true])));
   if (valor) tarefas.push(conta(c('documentos_fiscais').eq('status_conciliacao', 'DIVERGENTE')).then((n) => cards.push([8, 'Notas divergentes', n, '#/notas?f=DIVERGENTE', pode('DIRETORIA', 'ADMINISTRATIVO', 'SUPRIMENTOS')])));
 
   let taxa = [], pend = [];

@@ -1,4 +1,4 @@
-import { sb, S, q, rpc, pode, esc, num, brl, data, dataHora, selo, tabela, apoio, opcoes, acao, toast, ir, $, $$, uuid, lerNumero, nomeForn, obraAtual, anexosDe, htmlAnexos, enviarAnexo } from '../lib.js';
+import { sb, S, q, rpc, pode, esc, num, brl, data, dataHora, selo, tabela, apoio, opcoes, acao, toast, ir, $, $$, uuid, lerNumero, nomeForn, obraAtual, anexosDe, htmlAnexos, enviarAnexo, opcoesEtapa } from '../lib.js';
 
 const FILTROS = [['', 'Todas'], ['RASCUNHO', 'Rascunho/reprovadas'], ['AGUARDANDO_APROVACAO', 'Aguardando aprovação'], ['APROVADA', 'Aprovadas (enviar)'],
   ['ENVIADA', 'Enviadas'], ['RECEBIDA_PARCIAL', 'Recebidas parcial'], ['RECEBIDA', 'Recebidas'], ['CANCELADA', 'Canceladas']];
@@ -57,7 +57,6 @@ export async function form(el, id, params) {
   const fornAtivos = ap.fornecedores.filter((f) => f.ativo !== false || f.id === oc.fornecedor_id);
   const grupos = [...new Set(ap.tipos.map((t) => t.grupo))];
   const opTipos = (v) => '<option value="">Tipo de custo…</option>' + grupos.map((g) => `<optgroup label="${esc(g)}">${ap.tipos.filter((t) => t.grupo === g).map((t) => `<option value="${t.id}" ${t.id === v ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</optgroup>`).join('');
-  const etapasOC = ap.etapas.filter((e) => !e.encerrada);
 
   el.innerHTML = `
     <div class="cab"><div><h1>${id ? `OC ${oc.numero} (${oc.status === 'REPROVADA' ? 'reprovada' : 'rascunho'})` : 'Nova ordem de compra'}</h1>
@@ -98,7 +97,7 @@ export async function form(el, id, params) {
       <td style="width:120px"><input class="i-preco" inputmode="decimal" value="${it.preco_unitario ?? ''}"></td>
       <td style="width:110px"><input class="i-desconto" inputmode="decimal" value="${it.desconto || 0}"></td>
       <td style="min-width:180px"><select class="i-tipo">${opTipos(it.tipo_custo_id)}</select></td>
-      <td style="min-width:150px"><select class="i-etapa">${opcoes(etapasOC.concat(ap.etapas.filter((e) => e.encerrada && e.id === it.etapa_id)), it.etapa_id, (e) => e.nome, 'Etapa…')}</select></td>
+      <td style="min-width:150px"><select class="i-etapa">${opcoesEtapa(ap.etapas, it.etapa_id)}</select></td>
       <td class="num i-total">—</td>${req ? '' : '<td><button type="button" class="peq perigo i-del">✕</button></td>'}`;
     tr.querySelectorAll('input,select').forEach((x) => x.addEventListener('input', calcular));
     tr.querySelector('.i-del')?.addEventListener('click', () => { tr.remove(); calcular(); });
@@ -216,7 +215,7 @@ export async function detalhe(el, id) {
     </dl></div>
     <h2>Itens</h2>
     ${tabela([
-      { t: 'Descrição', v: (i) => esc(i.descricao) + `<br><small class="sub">${esc(ap.E[i.etapa_id]?.nome || '')} · ${esc(ap.T[i.tipo_custo_id]?.nome || '')}</small>` },
+      { t: 'Descrição', v: (i) => esc(i.descricao) + `<br><small class="sub">${esc(ap.E[i.etapa_id]?.rotulo || '')} · ${esc(ap.T[i.tipo_custo_id]?.nome || '')}</small>` },
       { t: 'Unid.', v: (i) => esc(i.unidade) }, { t: 'Pedido', num: 1, v: (i) => num(i.quantidade) },
       { t: 'Recebido', num: 1, v: (i) => num(recebido[i.id] || 0) }, { t: 'Faturado', num: 1, v: (i) => num(faturado[i.id] || 0) },
       { t: 'Preço', num: 1, v: (i) => brl(i.preco_unitario) }, { t: 'Desc.', num: 1, v: (i) => (+i.desconto ? brl(i.desconto) : '—') }, { t: 'Total', num: 1, v: (i) => brl(i.total) },

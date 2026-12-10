@@ -1,39 +1,138 @@
-import { sb, S, q, rpc, pode, esc, brl, tabela, apoio, limparApoio, acao, toast, $, $$, uuid, lerNumero, nomeForn, obraAtual, NOME_PERFIL } from '../lib.js';
+import { sb, S, q, rpc, pode, esc, brl, pct, data, hoje, opcoes, tabela, apoio, limparApoio, acao, toast, $, $$, uuid, lerNumero, nomeForn, obraAtual, NOME_PERFIL } from '../lib.js';
 
 export async function etapas(el) {
   const ap = await apoio(true);
   const edita = pode('ENGENHARIA');
   const total = ap.etapas.reduce((s, e) => s + (+e.valor_orcado || 0), 0);
+  const subs = ap.etapas.filter((e) => e.nivel === 2).length;
+  const temCodigo = ap.etapas.some((e) => e.codigo);
+  const outras = S.obras.filter((o) => o.id !== S.obraId);
+  const datas = (e) => {
+    if (!e.data_inicio && !e.data_fim) return '<span class="sub">—</span>';
+    const mudou = (e.data_inicio_base && e.data_inicio_base !== e.data_inicio) || (e.data_fim_base && e.data_fim_base !== e.data_fim);
+    return `${data(e.data_inicio)} a ${data(e.data_fim)}${mudou ? `<br><small class="sub" title="Linha de base (prazo original)">base: ${data(e.data_inicio_base)} a ${data(e.data_fim_base)}</small>` : ''}`;
+  };
   el.innerHTML = `
-    <div class="cab"><div><h1>Etapas do orçamento</h1><p class="sub">Todo item comprado é lançado em uma etapa. ${edita ? 'A Engenharia cadastra e encerra as etapas.' : 'Somente a Engenharia altera.'}</p></div></div>
-    <div class="tabela-wrap"><table><thead><tr><th class="num">Ordem</th><th>Etapa</th><th class="num">Valor orçado</th><th>Indireta</th><th>Encerrada</th>${edita ? '<th></th>' : ''}</tr></thead>
-    <tbody>${ap.etapas.map((e) => edita ? `<tr data-id="${e.id}">
-        <td style="width:80px"><input class="e-ordem" inputmode="numeric" value="${e.ordem ?? ''}"></td><td><input class="e-nome" value="${esc(e.nome)}"></td>
-        <td style="width:150px"><input class="e-valor" inputmode="decimal" value="${e.valor_orcado ?? ''}"></td>
-        <td><input type="checkbox" class="e-ind" ${e.indireta ? 'checked' : ''}></td><td><input type="checkbox" class="e-enc" ${e.encerrada ? 'checked' : ''}></td>
-        <td><button class="peq e-salvar">Salvar</button></td></tr>`
-      : `<tr><td class="num">${e.ordem ?? ''}</td><td>${esc(e.nome)}</td><td class="num">${brl(e.valor_orcado)}</td><td>${e.indireta ? 'sim' : ''}</td><td>${e.encerrada ? '<span class="selo">encerrada</span>' : ''}</td></tr>`).join('')
-      || `<tr><td colspan="6" class="vazio">Nenhuma etapa cadastrada.</td></tr>`}</tbody>
-    <tfoot><tr><td colspan="2">Total orçado</td><td class="num">${brl(total)}</td><td colspan="${edita ? 3 : 2}"></td></tr></tfoot></table></div>
-    ${edita ? `<form class="cartao" id="nova" style="margin-top:1rem"><h3 style="margin-top:0">Nova etapa</h3><div class="campos">
-      <div><label>Ordem</label><input id="n-ordem" inputmode="numeric" value="${(Math.max(0, ...ap.etapas.map((e) => e.ordem || 0)) + 1)}"></div>
-      <div class="largo" style="grid-column:span 2"><label>Nome da etapa</label><input id="n-nome" placeholder="Ex.: 03 - Estrutura"></div>
-      <div><label>Valor orçado (R$)</label><input id="n-valor" inputmode="decimal"></div>
-      <div><label>&nbsp;</label><label class="check"><input type="checkbox" id="n-ind"> Custo indireto</label></div>
-    </div><div class="linha-acoes"><button class="prim" id="criar">Incluir etapa</button></div></form>` : ''}`;
-  $$('.e-salvar', el).forEach((b) => acao(b, async () => {
-    const tr = b.closest('tr');
-    const nome = tr.querySelector('.e-nome').value.trim();
-    if (!nome) throw new Error('Informe o nome da etapa.');
-    await q(sb.from('etapas').update({ nome, ordem: parseInt(tr.querySelector('.e-ordem').value, 10) || null, valor_orcado: lerNumero(tr.querySelector('.e-valor').value),
-      indireta: tr.querySelector('.e-ind').checked, encerrada: tr.querySelector('.e-enc').checked }).eq('id', tr.dataset.id));
-    limparApoio(); toast('Etapa salva.');
+    <div class="cab"><div><h1>Etapas e cronograma</h1><p class="sub">Estrutura própria desta obra: etapas, subitens, orçamento e datas. ${edita ? 'A Engenharia monta, importa ou copia de outra obra.' : 'Somente a Engenharia altera.'}</p></div>
+      ${edita ? `<div class="acoes"><button id="b-importar" class="prim">Importar planilha</button><a class="botao" href="modelos/modelo-estrutura-obra.xlsx" download>Baixar modelo</a>
+        ${!temCodigo && outras.length ? '<button id="b-copiar">Copiar de outra obra</button>' : ''}</div>` : ''}</div>
+    <div id="painel"></div>
+    <p class="sub">${ap.etapas.length - subs} etapa(s) · ${subs} subitem(ns) · orçado total <b>${brl(total)}</b></p>
+    <div class="tabela-wrap"><table><thead><tr><th>Código</th><th>Etapa / subitem</th><th>Un.</th><th class="num">Peso</th><th class="num">Orçado</th><th>Período</th><th></th>${edita ? '<th></th>' : ''}</tr></thead>
+    <tbody>${ap.etapas.map((e) => `<tr class="${e.nivel === 2 ? 'subitem' : 'etapa-raiz'}">
+        <td>${esc(e.codigo || '')}</td><td>${e.nivel === 2 ? '<span class="recuo">└</span> ' : ''}${e.nivel === 1 ? '<b>' + esc(e.nome) + '</b>' : esc(e.nome)}</td>
+        <td>${esc(e.unidade || '')}</td><td class="num">${e.peso === null || e.peso === undefined ? '' : pct(e.peso)}</td>
+        <td class="num">${+e.valor_orcado ? brl(e.valor_orcado) : ''}</td><td>${datas(e)}</td>
+        <td>${e.encerrada ? '<span class="selo">encerrada</span>' : ''}${e.indireta ? ' <span class="selo info">indireta</span>' : ''}</td>
+        ${edita ? `<td style="white-space:nowrap"><button class="peq" data-ed="${e.id}">Editar</button>${e.nivel === 1 ? ` <button class="peq" data-sub="${e.id}">+ Subitem</button>` : ''}</td>` : ''}</tr>`).join('')
+      || `<tr><td colspan="8" class="vazio">Nenhuma etapa cadastrada.${edita ? ' Importe a planilha da obra, copie de outra obra ou cadastre abaixo.' : ''}</td></tr>`}</tbody>
+    <tfoot><tr><td colspan="4">Total orçado</td><td class="num">${brl(total)}</td><td colspan="${edita ? 3 : 2}"></td></tr></tfoot></table></div>
+    ${edita ? '<div class="cartao" id="editor" style="margin-top:1rem"></div>' : ''}`;
+  if (!edita) return;
+  const recarregar = () => { limparApoio(); etapas(el); };
+
+  function editor(e = {}) {
+    const raizes = ap.etapas.filter((x) => x.nivel === 1 && x.id !== e.id);
+    const box = $('#editor', el);
+    box.innerHTML = `<h3 style="margin-top:0">${e.id ? `Editar ${esc(e.rotulo)}` : e.etapa_pai_id ? 'Novo subitem' : 'Nova etapa'}</h3><div class="campos">
+      <div><label>Código</label><input id="e-codigo" value="${esc(e.codigo || '')}" placeholder="Ex.: 3 ou 3.2"></div>
+      <div style="grid-column:span 2"><label>Nome</label><input id="e-nome" value="${esc(e.nome || '')}"></div>
+      <div><label>Subitem de</label><select id="e-pai" ${e.temFilhos ? 'disabled title="Tem subitens"' : ''}>${opcoes(raizes, e.etapa_pai_id, (x) => x.rotulo, '— é etapa principal —')}</select></div>
+      <div><label>Unidade</label><input id="e-un" value="${esc(e.unidade || '')}" placeholder="m², un, vb…"></div>
+      <div><label>Peso físico na etapa (%)</label><input id="e-peso" inputmode="decimal" value="${e.peso === null || e.peso === undefined ? '' : String(+(e.peso * 100).toFixed(4)).replace('.', ',')}"></div>
+      <div><label>Valor orçado (R$)</label><input id="e-valor" inputmode="decimal" value="${+e.valor_orcado ? String(e.valor_orcado).replace('.', ',') : ''}"></div>
+      <div><label>Início previsto</label><input id="e-ini" type="date" value="${e.data_inicio || ''}"></div>
+      <div><label>Término previsto</label><input id="e-fim" type="date" value="${e.data_fim || ''}"></div>
+      <div><label>&nbsp;</label><label class="check"><input type="checkbox" id="e-ind" ${e.indireta ? 'checked' : ''}> Custo indireto</label></div>
+      ${e.id ? `<div><label>&nbsp;</label><label class="check"><input type="checkbox" id="e-enc" ${e.encerrada ? 'checked' : ''}> Encerrada</label></div>` : ''}
+    </div>
+    <p class="sub">Orçamento em um nível só: na etapa principal <i>ou</i> nos subitens (a soma sobe para a etapa). A primeira data gravada vira a linha de base; mudanças depois ficam como replanejamento.</p>
+    <div class="linha-acoes"><button class="prim" id="e-salvar">Salvar</button>${e.id ? '<button id="e-novo">Nova etapa</button><button class="perigo" id="e-excluir">Excluir</button>' : ''}</div>`;
+    $('#e-novo', box)?.addEventListener('click', () => editor({}));
+    acao($('#e-salvar', box), async () => {
+      const v = (id) => $(id, box).value.trim();
+      const peso = lerNumero(v('#e-peso'));
+      const reg = { codigo: v('#e-codigo') || null, nome: v('#e-nome'), etapa_pai_id: $('#e-pai', box).value || null, unidade: v('#e-un') || null,
+        peso: peso === null ? null : peso / 100, valor_orcado: lerNumero(v('#e-valor')) || 0, data_inicio: v('#e-ini') || null, data_fim: v('#e-fim') || null,
+        indireta: $('#e-ind', box).checked };
+      if ($('#e-enc', box)) reg.encerrada = $('#e-enc', box).checked;
+      if (!reg.nome) throw new Error('Informe o nome.');
+      if (reg.peso !== null && (reg.peso < 0 || reg.peso > 1)) throw new Error('Peso deve estar entre 0 e 100%.');
+      if (reg.data_inicio && reg.data_fim && reg.data_fim < reg.data_inicio) throw new Error('O término não pode ser antes do início.');
+      if (e.id) await q(sb.from('etapas').update(reg).eq('id', e.id));
+      else await q(sb.from('etapas').insert({ id: uuid(), obra_id: S.obraId, ordem: Math.max(0, ...ap.etapas.map((x) => x.ordem || 0)) + 1, ...reg }));
+      toast('Salvo.'); recarregar();
+    });
+    acao($('#e-excluir', box), async () => {
+      if (!confirm(`Excluir ${e.rotulo}? Se já tiver compra lançada, o sistema não deixa: encerre em vez de excluir.`)) return;
+      await q(sb.from('etapas').delete().eq('id', e.id));
+      toast('Excluída.'); recarregar();
+    });
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $$('[data-ed]', el).forEach((b) => b.addEventListener('click', () => editor(ap.E[b.dataset.ed])));
+  $$('[data-sub]', el).forEach((b) => b.addEventListener('click', () => {
+    const pai = ap.E[b.dataset.sub];
+    const n = ap.etapas.filter((x) => x.etapa_pai_id === pai.id).length + 1;
+    editor({ etapa_pai_id: pai.id, codigo: pai.codigo ? `${pai.codigo}.${n}` : '' });
   }));
-  acao($('#criar', el), async () => {
-    const nome = $('#n-nome').value.trim();
-    if (!nome) throw new Error('Informe o nome da etapa.');
-    await q(sb.from('etapas').insert({ id: uuid(), obra_id: S.obraId, nome, ordem: parseInt($('#n-ordem').value, 10) || null, valor_orcado: lerNumero($('#n-valor').value), indireta: $('#n-ind').checked }));
-    limparApoio(); toast('Etapa incluída.'); etapas(el);
+  editor({});
+
+  $('#b-importar', el).addEventListener('click', () => {
+    const p = $('#painel', el);
+    p.innerHTML = `<div class="cartao"><h3 style="margin-top:0">Importar planilha da obra</h3>
+      <p class="sub">Aceita o <a href="modelos/modelo-estrutura-obra.xlsx" download>modelo padrão</a> ou a planilha da engenharia, desde que as abas tenham cabeçalhos como
+      <b>Código/Item</b>, <b>Etapa/Atividade</b>, Valor, Início e Término; opcionalmente <b>Mês + Previsto</b> (desembolso) e <b>Serviço + Contratar até</b> (plano de contratação).
+      Nada é apagado: o que já existe é atualizado pelo código.</p>
+      <input type="file" id="arq" accept=".xlsx"><div id="previa"></div></div>`;
+    $('#arq', p).addEventListener('change', async (ev) => {
+      const prev = $('#previa', p);
+      const arq = ev.target.files[0];
+      if (!arq) return;
+      prev.innerHTML = '<p class="sub">Lendo a planilha…</p>';
+      let r;
+      try {
+        const { lerXlsx } = await import('../xlsx.js');
+        const { interpretar } = await import('../estrutura.js');
+        r = interpretar(await lerXlsx(await arq.arrayBuffer()), hoje());
+      } catch (e) { prev.innerHTML = `<div class="aviso erro">${esc(e.message)}</div>`; return; }
+      const z = r.resumo;
+      const raizes = r.dados.etapas.filter((x) => !x.pai_codigo);
+      prev.innerHTML = `
+        <dl class="dl" style="margin:.75rem 0"><dt>Etapas</dt><dd>${z.etapas} etapa(s) e ${z.subitens} subitem(ns) <small class="sub">(aba "${esc(z.abaEtapas || '—')}")</small></dd>
+          <dt>Orçado</dt><dd>${brl(z.totalOrcado)}</dd><dt>Período</dt><dd>${z.inicio ? `${data(z.inicio)} a ${data(z.fim)}` : 'sem datas'}</dd>
+          <dt>Desembolso</dt><dd>${z.meses ? `${z.meses} mês(es), ${brl(z.totalDes)} <small class="sub">(aba "${esc(z.abaDes)}")</small>` : 'não encontrado'}</dd>
+          <dt>Contratações</dt><dd>${z.contratacoes ? `${z.contratacoes} serviço(s) <small class="sub">(aba "${esc(z.abaCon)}")</small>` : 'não encontrado'}</dd></dl>
+        ${r.erros.map((x) => `<div class="aviso erro">${esc(x)}</div>`).join('')}
+        ${r.avisos.map((x) => `<div class="aviso alerta">${esc(x)}</div>`).join('')}
+        ${tabela([{ t: 'Código', v: (x) => esc(x.codigo) }, { t: 'Etapa', v: (x) => esc(x.nome) },
+          { t: 'Subitens', num: 1, v: (x) => r.dados.etapas.filter((y) => y.pai_codigo === x.codigo).length },
+          { t: 'Orçado', num: 1, v: (x) => brl(x.valor_orcado + r.dados.etapas.filter((y) => y.pai_codigo === x.codigo).reduce((s, y) => s + y.valor_orcado, 0)) },
+          { t: 'Período', v: (x) => (x.data_inicio ? `${data(x.data_inicio)} a ${data(x.data_fim)}` : '—') }], raizes, { vazio: 'Nada encontrado.' })}
+        <div class="linha-acoes">${r.erros.length ? '<span class="sub">Corrija a planilha e envie de novo.</span>' : '<button class="prim" id="confirmar">Confirmar importação</button>'}<button id="cancelar">Cancelar</button></div>`;
+      $('#cancelar', prev).addEventListener('click', () => { p.innerHTML = ''; });
+      acao($('#confirmar', prev), async () => {
+        const res = await rpc('fn_importar_estrutura', { p_obra: S.obraId, p_dados: r.dados });
+        toast(`Importado: ${res.etapas_incluidas} novas e ${res.etapas_atualizadas} atualizadas; ${res.meses_incluidos + res.meses_revisados} mês(es) de desembolso; ${res.contratacoes_incluidas + res.contratacoes_atualizadas} contratação(ões).`);
+        recarregar();
+      });
+    });
+  });
+
+  $('#b-copiar', el)?.addEventListener('click', () => {
+    const p = $('#painel', el);
+    p.innerHTML = `<div class="cartao"><h3 style="margin-top:0">Copiar estrutura de outra obra</h3>
+      <p class="sub">Copia etapas e subitens com os códigos (as encerradas não vêm). As datas não são copiadas: cada obra tem o seu cronograma.</p>
+      <div class="campos"><div><label>Obra de origem</label><select id="origem">${opcoes(outras, null, (o) => `${o.codigo} · ${o.nome}`)}</select></div>
+      <div><label>&nbsp;</label><label class="check"><input type="checkbox" id="com-valores"> Copiar também os valores orçados</label></div></div>
+      <div class="linha-acoes"><button class="prim" id="copiar">Copiar</button><button id="cancelar">Cancelar</button></div></div>`;
+    $('#cancelar', p).addEventListener('click', () => { p.innerHTML = ''; });
+    acao($('#copiar', p), async () => {
+      const origem = $('#origem', p).value;
+      if (!origem) throw new Error('Escolha a obra de origem.');
+      const n = await rpc('fn_copiar_estrutura', { p_origem: origem, p_destino: S.obraId, p_com_valores: $('#com-valores', p).checked });
+      toast(`${n} etapa(s)/subitem(ns) copiados. Agora ajuste nomes, valores e datas.`); recarregar();
+    });
   });
 }
 
